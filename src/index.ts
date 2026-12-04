@@ -39,7 +39,7 @@ export default definePlugin({
   platforms: ['linux', 'darwin', 'win32'],
   languages: LANGUAGES,
   permissions: { network: [...new Set(SAT_IDS.flatMap((id) => PROVIDERS[id].hosts))] },
-  resources: { memoryMb: 60, cpu: 'low' },
+  resources: { memoryMb: 115, cpu: 'medium' },
   widgets: [mapWidget, teamWidget, earthWidget],
   sources: [teamSource, earthSource],
   interludes: [dayInterlude],
