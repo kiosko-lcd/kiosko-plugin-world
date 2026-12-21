@@ -87,9 +87,10 @@ export function captionPages(g: Graphics, ctx: Pick<Ctx, 'kit' | 'theme'>, cap: 
   const headColor = cap.stale ? theme.colors.warn : 'rgba(236,240,245,0.95)';
   const credit = kit.wrapLines(g, cap.credit, w, 40, body).map((text) => ({ text, size, color: 'rgba(236,240,245,0.72)' }));
   const head = (max: number) => kit.wrapLines(g, cap.head, w, max, bold).map((text) => ({ text, size, color: headColor, bold: true }));
-  if (credit.length < n) return [[...head(Math.min(2, n - credit.length)), ...credit]];
-  if (credit.length === n) return [credit, head(Math.min(2, n))];
-  const pages: Line[][] = [head(Math.min(2, n))];
+  // The head in up to 3 lines where there is room: on a narrow column "not updated", last, must not be the part cut.
+  if (credit.length < n) return [[...head(Math.min(3, n - credit.length)), ...credit]];
+  if (credit.length === n) return [credit, head(Math.min(3, n))];
+  const pages: Line[][] = [head(Math.min(3, n))];
   for (let i = 0; i < credit.length; i += n) pages.push(credit.slice(i, i + n));
   return pages;
 }
