@@ -138,8 +138,12 @@ test('each satellite’s full credit, word for word, is drawn at every size and 
 
 test('the map: the cities’ times, the clocks beside or under when there is room', () => {
   const r = renderWidget(mapWidget, { size: { w: 640, h: 320 }, locale: 'en', now: T, sources: { [TEAM]: team } });
-  // 8:15 UTC: 9:15 in Berlin, 17:15 in Tokyo.
-  assert.ok(r.texts.some((t) => t.startsWith('9:15')), r.texts.join(' | '));
+  // 8:15 UTC: each label its city's time (Berlin 9:15, Tokyo 17:15…). Which labels give way where
+  // they would collide depends on how wide the font measures them, so: every one shown is right, and most are shown.
+  const at815: Record<string, string> = { 'San Francisco': '12:15', 'New York': '3:15', 'São Paulo': '5:15', London: '8:15', Berlin: '9:15', Dubai: '12:15', Mumbai: '1:45', Shanghai: '4:15', Tokyo: '5:15', Sydney: '7:15' };
+  const labelled = r.texts.flatMap((t, i) => (t in at815 ? [[r.texts[i - 1], t] as const] : []));
+  for (const [time, city] of labelled) assert.ok(time?.startsWith(at815[city]!), `${city}: ${time} in ${r.texts.join(' | ')}`);
+  assert.ok(labelled.length >= 7, `most cities labelled: ${r.texts.join(' | ')}`);
   assert.ok(r.texts.includes('Tokyo'), 'names on a big map');
   const es = renderWidget(mapWidget, { size: { w: 800, h: 480 }, locale: 'es', now: T, sources: { [TEAM]: team } });
   assert.ok(es.texts.includes('Nueva York') && es.texts.includes('Sídney'), es.texts.join(' | '));
