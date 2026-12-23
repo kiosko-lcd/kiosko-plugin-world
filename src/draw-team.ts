@@ -43,7 +43,7 @@ export function dot(g: Graphics, x: number, y: number, r: number, color: string,
 }
 
 /** How many rows of at least `minRow` px fit, and in how many columns. */
-export function listShape(box: Box, n: number, minRow = 20): { cols: number; rows: number; shown: number } {
+export function listShape(box: Box, n: number, minRow = 17): { cols: number; rows: number; shown: number } {
   const perCol = Math.max(1, Math.floor(box.h / minRow));
   const maxCols = Math.max(1, Math.floor(box.w / 150));
   const cols = Math.min(maxCols, Math.max(1, Math.ceil(n / perCol)));
@@ -57,17 +57,32 @@ export function drawList(g: Graphics, ctx: DrawCtx, box: Box, list: CityNow[], a
   if (!list.length) return;
   const { cols, rows, shown } = listShape(box, list.length);
   const colW = box.w / cols;
-  const rowH = Math.min(48, box.h / rows);
-  const nameSize = Math.round(clamp(rowH * 0.42, MIN_PX, 22));
-  const timeSize = Math.round(clamp(rowH * 0.5, MIN_PX + 1, 28));
-  const r = clamp(rowH * 0.14, 3, 7);
+  const rowH = Math.min(84, box.h / rows);
+  const r = clamp(rowH * 0.14, 3, 9);
+  const pad = Math.max(4, r);
+  // One size for every name and one for every time: the largest at which the
+  // longest of each fit together, the times giving way first; a name is cut
+  // only when even the smallest text doesn't fit.
+  const some = list.slice(0, shown);
+  const widest = (texts: string[], family: string) => Math.max(...texts.map((x) => kit.measureTracked(g, x, { size: 100, family }))) / 100;
+  const perTime = widest(some.map((c) => timeOf(ctx, c, at)), theme.fonts.sansBold);
+  const perName = widest(some.map((c) => nameOf(ctx, c.city.name)), theme.fonts.sans);
+  const tags = Math.max(...some.map((c) => (dayTag(c.dayDiff) ? kit.measureTracked(g, dayTag(c.dayDiff), { size: MIN_PX, family: theme.fonts.sans }) + 3 : 0)));
+  const room = colW - pad * 3 - r * 2 - tags - 10;
+  let nameSize = Math.round(clamp(rowH * 0.42, MIN_PX, 32));
+  let timeSize = Math.round(clamp(rowH * 0.5, MIN_PX + 1, 40));
+  while (perTime * timeSize + perName * nameSize > room && (timeSize > MIN_PX + 1 || nameSize > MIN_PX)) {
+    if (timeSize > MIN_PX + 1 && (timeSize > nameSize || nameSize === MIN_PX)) timeSize--;
+    else nameSize--;
+  }
+  const offSize = Math.max(MIN_PX, Math.round(nameSize * 0.75));
+  const withOffset = perTime * timeSize + perName * nameSize + kit.measureTracked(g, 'UTC+12:45', { size: offSize, family: theme.fonts.sans }) + 26 <= room;
   const top = box.y + (box.h - rows * rowH) / 2;
   for (let k = 0; k < shown; k++) {
     const c = list[k]!;
     const col = Math.floor(k / rows), row = k % rows;
     const x = box.x + col * colW, y = top + row * rowH;
     const base = y + rowH / 2 + timeSize * 0.36;
-    const pad = Math.max(4, r);
     dot(g, x + pad + r, y + rowH / 2, r, statusColor(theme, c.status), c.status);
     const tag = dayTag(c.dayDiff);
     const time = timeOf(ctx, c, at);
@@ -78,13 +93,13 @@ export function drawList(g: Graphics, ctx: DrawCtx, box: Box, list: CityNow[], a
     const timeW = kit.measureTracked(g, time, timeFont);
     if (tag) kit.drawTracked(g, tag, right, base - timeSize * 0.45, { ...tagFont, align: 'right' });
     kit.drawTracked(g, time, right - tagW, base, { ...timeFont, align: 'right' });
-    // The offset from UTC where the row is wide enough.
+    // The offset from UTC where every row has room for it beside the whole name.
     const nameX = x + pad * 2 + r * 2;
     let nameW = right - tagW - timeW - 8 - nameX;
     const nameFont = { size: nameSize, family: theme.fonts.sans, color: c.status === 'work' ? theme.colors.ink : theme.colors.inkDim };
-    if (nameW > 190) {
+    if (withOffset) {
       const off = `UTC${offsetLabel(c.local.offset)}`;
-      const offFont = { size: MIN_PX, family: theme.fonts.sans, color: theme.colors.inkDim };
+      const offFont = { size: offSize, family: theme.fonts.sans, color: theme.colors.inkDim };
       const offW = kit.measureTracked(g, off, offFont);
       kit.drawTracked(g, off, right - tagW - timeW - 10, base, { ...offFont, align: 'right' });
       nameW -= offW + 8;
@@ -103,8 +118,11 @@ export function drawStrip(g: Graphics, ctx: DrawCtx, box: Box, list: CityNow[], 
   const shown = n >= list.length ? list : pickSpread(list, n);
   const cellW = box.w / n;
   const two = box.h >= 44;
-  const nameSize = Math.round(clamp(box.h * (two ? 0.2 : 0.36), MIN_PX, 22));
   const r = clamp(box.h * 0.06, 3, 7);
+  // One size for every name: the largest at which the longest fits its column.
+  const nameMax = Math.round(clamp(box.h * (two ? 0.2 : 0.36), MIN_PX, 28));
+  const nameRoom = cellW - 12 - r * 2 - 6;
+  const nameSize = two ? Math.min(...shown.map((c) => kit.fitSize(g, nameOf(ctx, c.city.name), nameRoom, { size: nameMax, family: theme.fonts.sans }, MIN_PX))) : nameMax;
   // One size for every time, the largest at which the longest fits its column.
   const times = shown.map((c) => timeOf(ctx, c, at) + (two ? '' : `${dayTag(c.dayDiff) ? ` ${dayTag(c.dayDiff)}` : ''}`));
   const longest = times.reduce((a, b) => (kit.measureTracked(g, b, { size: 20, family: theme.fonts.sansBold }) > kit.measureTracked(g, a, { size: 20, family: theme.fonts.sansBold }) ? b : a), '');
