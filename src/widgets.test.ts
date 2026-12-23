@@ -6,7 +6,7 @@ import { createBaseContext, defaultsOf, themeById, type WidgetDefinition } from 
 import { renderWidget } from '@kiosko/sdk/testing';
 import { demoEarth } from './demo.ts';
 import type { Disk } from './disk.ts';
-import { MIN_PX } from './draw-team.ts';
+import { MIN_PX, teamList } from './draw-team.ts';
 import type { EarthData } from './earth.ts';
 import { PROVIDERS } from './satellites/index.ts';
 import { EARTH, TEAM, teamDemo } from './sources.ts';
@@ -209,4 +209,12 @@ test('empty: the clocks with no city, the Earth with no image yet; the map never
   assert.equal(earthWidget.empty!(st({ [EARTH]: demoEarth(T) })), false, 'the sample globe');
   assert.equal(earthWidget.empty!(st({})), false, 'loading');
   assert.equal(mapWidget.empty, undefined, 'day and night are computed here: always something');
+});
+
+test('team: the names are whole at its usual size and on the screens panels have', () => {
+  const names = teamList(team.cities, T, team.here).map((c) => (typeof c.city.name === 'string' ? c.city.name : (c.city.name as Record<string, string>).en!));
+  for (const size of [{ w: 320, h: 240 }, { w: 304, h: 224 }, { w: 1904, h: 446 }, { w: 464, h: 464 }, { w: 446, h: 1904 }, { w: 1064, h: 1904 }]) {
+    const drawn = texts(teamWidget, size, 'en', { sources: { [TEAM]: team } }).map((x) => x.text);
+    for (const n of names) assert.ok(drawn.includes(n), `${n} at ${size.w}x${size.h}: ${drawn.join(' | ')}`);
+  }
 });
